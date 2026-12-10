@@ -88,3 +88,15 @@ docker run --rm --pull=never \
 The existing Caddy container provides HTTPS on port 443. Its route uses the
 user-session-demo_default network. The VM keeps the credential in the
 checkout's restricted .env file. Retain it across deployment updates.
+
+## Root cause analysis on the board
+
+Parcel deliveries include an optional analysis object. Submit
+{"source":"davis","entityType":"SERVICE"} when Dynatrace provides the type
+of a root-cause entity. Submit {"source":"parcel-simulation"} for the classroom
+carrier circuit-open scenario when the delivery has no Davis root-cause entity.
+The board labels the simulated cause and the confirmed entity type separately.
+The public board stores no entity names, IDs, or raw problem details.
+
+Replaying a delivery can add missing analysis or upgrade a simulation
+annotation to a Davis entity type without resetting the status timer.

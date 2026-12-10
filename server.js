@@ -123,8 +123,22 @@ const server = createServer(async (req, res) => {
     const now = Date.now();
     advance(now);
     const existing = issues.find(issue => issue.source === 'dynatrace' && issue.externalId === externalId);
-    if (existing) return send(res, 200, { created: false, issue: view(existing, now) });
-    const issue = { source: 'dynatrace', externalId, title, service, createdAt: now };
+    const input = payload.analysis;
+    const analysis = input?.source === 'davis' && typeof input.entityType === 'string'
+      && /^[A-Z][A-Z0-9_]{0,49}$/.test(input.entityType)
+      ? { source: 'davis', entityType: input.entityType }
+      : input?.source === 'parcel-simulation' ? { source: 'parcel-simulation' } : null;
+    if (existing) {
+      if (analysis && (!existing.analysis || (existing.analysis.source !== 'davis' && analysis.source === 'davis'))) {
+        const enriched = { ...existing, analysis };
+        const updated = issues.map(issue => issue === existing ? enriched : issue);
+        save(updated);
+        issues = updated;
+        return send(res, 200, { created: false, issue: view(enriched, now) });
+      }
+      return send(res, 200, { created: false, issue: view(existing, now) });
+    }
+    const issue = { source: 'dynatrace', externalId, title, service, createdAt: now, ...(analysis && { analysis }) };
     const updated = [issue, ...issues];
     save(updated);
     issues = updated;

@@ -14,6 +14,7 @@ function element(tag, text, className) {
 function render({ now, issues, webhookUrl, webhookPath }) {
   url.textContent = webhookUrl || new URL(webhookPath, location.origin).href;
   copy.disabled = false;
+  const openDetails = new Set([...board.querySelectorAll('details[open]')].map(node => node.dataset.issueKey));
   board.replaceChildren(...levels.map((name, index) => {
     const group = issues.filter(issue => issue.level === index + 1);
     const column = element('section', null, 'column');
@@ -31,6 +32,19 @@ function render({ now, issues, webhookUrl, webhookPath }) {
         item.append(element('p', 'Next stage in ' + Math.ceil((issue.nextAt - now) / 60_000) + ' min', 'timing'));
       } else {
         item.append(element('p', issue.status, 'outcome ' + issue.status.toLowerCase()));
+      }
+      if (issue.analysis) {
+        const section = element('details', null, 'analysis');
+        section.dataset.issueKey = issue.source + ':' + issue.externalId;
+        section.open = openDetails.has(section.dataset.issueKey);
+        const davis = issue.analysis.source === 'davis';
+        section.append(
+          element('summary', 'Root cause analysis'),
+          element('p', davis
+            ? 'Dynatrace identified the root-cause entity type: ' + issue.analysis.entityType + '.'
+            : 'Simulated cause: the parcel carrier adapter opened its circuit. This delivery has no Dynatrace root-cause entity.'),
+        );
+        item.append(section);
       }
       column.append(item);
     }

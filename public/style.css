@@ -30,3 +30,6 @@ button:disabled { opacity: .6; }
 .stalled { color: #76500e; background: #f9edcf; }
 @media (max-width: 960px) { #board { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 530px) { #board { grid-template-columns: 1fr; } .webhook { align-items: flex-start; flex-direction: column; } }
+.analysis { border-top: 1px solid #d5dfef; margin-top: .7rem; padding-top: .5rem; font-size: .9rem; }
+.analysis summary { cursor: pointer; color: #334c8a; font-weight: 650; }
+.analysis p { margin-top: .45rem; line-height: 1.45; color: #435574; }

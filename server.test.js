@@ -45,6 +45,13 @@ test('public board, persisted outcome, and authenticated idempotent webhook', { 
   const duplicate = await post(body);
   assert.equal(duplicate.status, 200);
   assert.equal((await duplicate.json()).issue.createdAt, first.issue.createdAt);
+  const enrich = analysis => post(JSON.stringify({ ...JSON.parse(body), analysis }));
+  const inferred = await (await enrich({ source: 'parcel-simulation' })).json();
+  assert.equal(inferred.issue.analysis.source, 'parcel-simulation');
+  const confirmed = await (await enrich({ source: 'davis', entityType: 'SERVICE', entityName: 'private' })).json();
+  assert.deepEqual(confirmed.issue.analysis, { source: 'davis', entityType: 'SERVICE' });
+  assert.equal(confirmed.issue.createdAt, first.issue.createdAt);
+  assert.equal((await (await enrich({ source: 'parcel-simulation' })).json()).issue.analysis.source, 'davis');
   const stored = JSON.parse(await readFile(join(dir, 'issues.json'), 'utf8'));
   assert.equal(stored.filter(issue => issue.externalId === 'DT-1').length, 1);
 });
