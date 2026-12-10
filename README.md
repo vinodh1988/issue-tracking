@@ -114,11 +114,7 @@ use PROXY_NETWORK and configure the upstream route to issue-tracking-app:3000.
 The script verifies HTTPS and the unauthenticated webhook response. Re-run it
 with REBUILD_BOARD=1 to rebuild a running container after pulling code changes.
 
-For the parcel lab, put lab-scripts/parcel-setup.sh beside the parcel
-issue tracker's Dockerfile and workflow directory and run it with Bash.
-The parcel source kit and the monitored-host prerequisites are documented
-in the parcel CLI lab guide. The script installs the tracker, starts the
-parcel traffic workload, and provisions the Dynatrace integration.
+For the Parcel lab, clone the [complete Parcel Issue Tracker repository](https://github.com/vinodh1988/parcel-issue-tracker). Its README covers the board and telemetry prerequisites, .env.parcel, and the command that provisions the Dynatrace alert and workflow.
 
 ## Browse the issue register
 
