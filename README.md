@@ -100,3 +100,22 @@ The public board stores no entity names, IDs, or raw problem details.
 
 Replaying a delivery can add missing analysis or upgrade a simulation
 annotation to a Davis entity type without resetting the status timer.
+
+## One-command lab setup
+
+Run from the Linux checkout with Docker and Compose available. On a fresh VM,
+point public DNS to that VM and allow TCP 80 and 443 before running:
+
+    PUBLIC_BASE_URL=https://your-board-host bash setup.sh
+
+The script creates and retains its webhook secret and data volume, then
+starts the board and a dedicated HTTPS proxy. For an existing reverse proxy,
+use PROXY_NETWORK and configure the upstream route to issue-tracking-app:3000.
+The script verifies HTTPS and the unauthenticated webhook response. Re-run it
+with REBUILD_BOARD=1 to rebuild a running container after pulling code changes.
+
+For the parcel lab, put lab-scripts/parcel-setup.sh beside the parcel
+issue tracker's Dockerfile and workflow directory and run it with Bash.
+The parcel source kit and the monitored-host prerequisites are documented
+in the parcel CLI lab guide. The script installs the tracker, starts the
+parcel traffic workload, and provisions the Dynatrace integration.
