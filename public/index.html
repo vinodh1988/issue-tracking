@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Issue Tracking</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div><h1>Issue Tracking</h1><p>Follow issues as they progress every 15 minutes.</p></div>
+      <span id="connection" role="status">Connecting…</span>
+    </header>
+    <section class="webhook" aria-labelledby="webhook-label">
+      <div><h2 id="webhook-label">Dynatrace webhook</h2><code id="webhook-url">Loading…</code></div>
+      <button id="copy" type="button" disabled>Copy URL</button>
+    </section>
+    <section id="board" aria-label="Issues by stage"></section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,39 @@
+# Issue Tracking
+
+A public, read-only issue board. An authenticated webhook creates issues.
+Each issue spends 15 minutes in each of three stages, then reaches a permanent fourth-stage outcome.
+
+| Time since creation | Stage |
+| --- | --- |
+| 0–15 minutes | Open |
+| 15–30 minutes | Triaged |
+| 30–45 minutes | In progress |
+| 45 minutes and later | Solved, Unsolved, or Stalled (random) |
+
+The board refreshes every five seconds. Issues and final outcomes are persisted to the local data directory.
+
+## Run in Windows PowerShell
+
+Requires Node.js 18 or later and no npm dependencies.
+
+    cd 'D:\dynatrac\cli-project\issue-tracking'
+    $env:WEBHOOK_SECRET = node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))"
+    npm start
+
+Open http://127.0.0.1:3000. Use the Copy URL button to get the webhook URL.
+
+## Configure Dynatrace Workflows
+
+1. Serve the app behind an HTTPS reverse proxy reachable from Dynatrace. Set PUBLIC_BASE_URL to the public HTTPS origin and WEBHOOK_SECRET to a stable secret from the hosting environment. Use a single process with a persistent data directory. Optional settings are HOST, PORT, DATA_DIR, and WEBHOOK_USER. The default listener is 127.0.0.1:3000.
+2. Add the public hostname to Dynatrace External requests.
+3. Create a Basic authentication credential in Credential Vault. The default username is dynatrace. Use WEBHOOK_SECRET as the password and grant access to the Workflows app and workflow actor.
+4. Add an HTTP request action using POST https://YOUR-HOST/webhooks/dynatrace. Select the Vault credential under Authentication and set Content-Type to application/json.
+5. Send this sample payload, then map the fields to your trigger. Use a stable Dynatrace problem ID as externalId and provide only public-safe field values.
+
+```json
+{"externalId":"DT-DEMO-001","title":"Checkout response time exceeded threshold","service":"Checkout"}
+```
+
+A successful first delivery returns 201 and created: true. A retry with the same ID returns 200 and created: false without resetting the timer. Missing or invalid credentials return 401. Invalid JSON or fields return 400.
+
+[Dynatrace HTTP request action](https://docs.dynatrace.com/latest/operate/default-workflow-actions/http-request-workflow-action)
