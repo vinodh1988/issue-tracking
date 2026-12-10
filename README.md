@@ -37,3 +37,33 @@ Open http://127.0.0.1:3000. Use the Copy URL button to get the webhook URL.
 A successful first delivery returns 201 and created: true. A retry with the same ID returns 200 and created: false without resetting the timer. Missing or invalid credentials return 401. Invalid JSON or fields return 400.
 
 [Dynatrace HTTP request action](https://docs.dynatrace.com/latest/operate/default-workflow-actions/http-request-workflow-action)
+
+## Deploy with legacy `docker-compose`
+
+The Compose file supports the standalone `docker-compose` command. It uses an existing external Docker network shared with an HTTPS reverse proxy and publishes no backend port to the host.
+
+On the VM, create `.env` in the checkout with permissions restricted to your deployment user (`umask 077`). Keep this file on the VM.
+
+```dotenv
+PUBLIC_BASE_URL=https://your-public-host
+PROXY_NETWORK=your-reverse-proxy-network
+WEBHOOK_SECRET=your-generated-secret
+```
+
+Generate a secret with `openssl rand -hex 32`, then store the same value in the Dynatrace Credential Vault when configuring the workflow.
+
+```sh
+docker-compose config --quiet
+docker-compose up -d --build
+docker-compose ps
+```
+
+Configure the HTTPS reverse proxy to route the public hostname to `issue-tracking-app:3000`. With Caddy on the same Docker network, the site block is:
+
+```caddyfile
+https://your-public-host {
+    reverse_proxy issue-tracking-app:3000
+}
+```
+
+The named volume retains issue records across container replacements. After configuring DNS and trusted HTTPS, open the board in a browser and confirm that the copied webhook URL uses the same public hostname.
