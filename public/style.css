@@ -33,3 +33,16 @@ button:disabled { opacity: .6; }
 .analysis { border-top: 1px solid #d5dfef; margin-top: .7rem; padding-top: .5rem; font-size: .9rem; }
 .analysis summary { cursor: pointer; color: #334c8a; font-weight: 650; }
 .analysis p { margin-top: .45rem; line-height: 1.45; color: #435574; }
+
+.column { min-height: 0; }
+.issue-scroll { max-height: clamp(21rem, 60vh, 48rem); overflow: auto; overscroll-behavior-y: contain; scrollbar-width: thin; border-radius: .5rem; padding: .1rem .25rem .15rem .1rem; }
+.issue-scroll:focus-visible { outline: 2px solid #425ea5; outline-offset: 2px; }
+.issue-list { display: grid; gap: .65rem; }
+.issue-list .issue { margin: 0; }
+.show-more { display: block; width: 100%; margin-top: .65rem; border: 1px solid #c6d4eb; }
+.show-more[hidden] { display: none; }
+.stage-footer { padding: .65rem .1rem 0; color: #465773; font-size: .875rem; }
+@media (max-width: 530px) {
+  header { align-items: flex-start; flex-wrap: wrap; }
+  .issue-scroll { max-height: min(55vh, 34rem); }
+}
