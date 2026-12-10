@@ -1,8 +1,33 @@
-const board = document.querySelector('#board');
+const rows = document.querySelector('#issues');
+const scroller = document.querySelector('#issue-scroll');
 const connection = document.querySelector('#connection');
+const search = document.querySelector('#issue-search');
+const project = document.querySelector('#issue-project');
+const status = document.querySelector('#issue-status');
+const reset = document.querySelector('#reset-filters');
+const count = document.querySelector('#issue-count');
+const more = document.querySelector('#more');
+const loadArea = document.querySelector('#load-area');
+const sort = document.querySelector('#sort-created');
+const sortDirection = document.querySelector('#sort-direction');
+const createdHeading = document.querySelector('#created-heading');
 const url = document.querySelector('#webhook-url');
 const copy = document.querySelector('#copy');
-const levels = ['Open', 'Triaged', 'In progress', 'Outcome'];
+const summaryIds = ['total-count', 'active-count', 'solved-count', 'attention-count'];
+const summary = summaryIds.map(id => document.getElementById(id));
+const expanded = new Set();
+const pageSize = 15;
+const dateFormat = new Intl.DateTimeFormat(undefined, {
+  month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+});
+const analysisText = {
+  'parcel-simulation': 'The parcel carrier adapter opened its circuit in the simulation.',
+  'workshop-simulation': 'The workshop availability endpoint intentionally delayed its response.',
+};
+let snapshot;
+let visibleLimit = pageSize;
+let direction = -1;
+let lastSignature;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -11,133 +36,172 @@ function element(tag, text, className) {
   return node;
 }
 
-const pageSize = 6;
-const expandedAnalysis = new Set();
-
-function issueCard(issue, now) {
-  const item = element('article', null, 'issue');
-  item.append(element('p', issue.externalId, 'issue-id'), element('h3', issue.title));
-  if (issue.service) item.append(element('p', issue.service, 'service'));
-  if (issue.nextAt) {
-    item.append(element('p', 'Next stage in ' + Math.max(1, Math.ceil((issue.nextAt - now) / 60_000)) + ' min', 'timing'));
-  } else {
-    item.append(element('p', issue.status, 'outcome ' + issue.status.toLowerCase()));
+function analysisCell(issue, key) {
+  const cell = element('td', null, 'analysis-cell');
+  const entry = issue.analysis;
+  const text = entry?.source === 'davis'
+    ? 'Dynatrace identified the root-cause entity type: ' + entry.entityType + '.'
+    : analysisText[entry?.source];
+  if (!text) {
+    cell.textContent = '—';
+    cell.classList.add('muted');
+    return cell;
   }
-  if (issue.analysis) {
-    const section = element('details', null, 'analysis');
-    const key = issue.source + ':' + issue.externalId;
-    section.dataset.issueKey = key;
-    section.open = expandedAnalysis.has(key);
-    section.addEventListener('toggle', () => {
-      if (!section.isConnected) return;
-      if (section.open) expandedAnalysis.add(key);
-      else expandedAnalysis.delete(key);
-    });
-    const descriptions = {
-      davis: 'Dynatrace identified the root-cause entity type: ' + issue.analysis.entityType + '.',
-      'parcel-simulation': 'Simulated cause: the parcel carrier adapter opened its circuit.',
-      'workshop-simulation': 'Simulated cause: the workshop availability endpoint intentionally delayed its response.',
-    };
-    const description = descriptions[issue.analysis.source];
-    section.append(
-      element('summary', 'Root cause analysis'),
-      element('p', description),
-    );
-    item.append(section);
-  }
-  return item;
+  const details = element('details');
+  details.open = expanded.has(key);
+  const toggle = element('summary', 'View');
+  toggle.setAttribute('aria-label', 'View root cause analysis for ' + issue.externalId);
+  details.append(toggle, element('p', text));
+  details.addEventListener('toggle', () => {
+    if (!details.isConnected) return;
+    if (details.open) expanded.add(key);
+    else expanded.delete(key);
+  });
+  cell.append(details);
+  return cell;
 }
 
-const columns = levels.map((name, index) => {
-  const column = element('section', null, 'column');
-  const heading = element('h2', name);
-  heading.id = 'stage-' + index;
-  const count = element('span', '0', 'count');
-  heading.append(count);
+function issueRow(issue, now) {
+  const row = element('tr');
+  const key = issue.source + ':' + issue.externalId;
+  row.dataset.issueKey = key;
+  const identity = element('th', null, 'issue-identity');
+  identity.scope = 'row';
+  identity.append(element('span', issue.title, 'issue-title'));
+  identity.append(element('span', issue.externalId + (issue.source === 'demo' ? ' · Demo' : ''), 'issue-id'));
+  const state = element('td');
+  const chip = element('span', issue.status, 'status-chip');
+  chip.dataset.status = issue.status;
+  state.append(chip);
+  const created = element('td', null, 'time-cell');
+  const time = element('time', dateFormat.format(issue.createdAt));
+  time.dateTime = new Date(issue.createdAt).toISOString();
+  time.title = new Date(issue.createdAt).toLocaleString();
+  created.append(time);
+  const nextMinutes = issue.nextAt && Math.max(1, Math.ceil((issue.nextAt - now) / 60_000));
+  const next = element('td', nextMinutes ? 'In ' + nextMinutes + ' min' : '—', 'time-cell muted');
+  row.append(identity, element('td', issue.service || '—', 'service-cell'), state, created, next, analysisCell(issue, key));
+  return row;
+}
 
-  const scroller = element('div', null, 'issue-scroll');
-  scroller.tabIndex = 0;
-  scroller.setAttribute('role', 'region');
-  scroller.setAttribute('aria-labelledby', heading.id);
-  const list = element('div', null, 'issue-list');
-  const more = element('button', 'Show more', 'show-more');
-  more.type = 'button';
-  more.hidden = true;
-  const footer = element('div', null, 'stage-footer');
-  scroller.append(list, more);
-  column.append(heading, scroller, footer);
-  board.append(column);
+function updateProjectOptions(issues) {
+  const services = [...new Set(issues.map(issue => issue.service).filter(Boolean))].sort(
+    (left, right) => left.localeCompare(right),
+  );
+  const existing = [...project.options].slice(1).map(option => option.value);
+  if (JSON.stringify(services) === JSON.stringify(existing)) return;
+  const selected = project.value;
+  project.replaceChildren(new Option('All services', ''), ...services.map(service => new Option(service, service)));
+  if (services.includes(selected)) project.value = selected;
+}
 
-  const stage = { scroller, list, more, count, footer, limit: pageSize, issues: [], now: 0 };
-  function reveal() {
-    if (stage.limit >= stage.issues.length) return;
-    const next = stage.issues.slice(stage.limit, stage.limit + pageSize);
-    stage.limit += pageSize;
-    list.append(...next.map(issue => issueCard(issue, stage.now)));
-    updateFooter(stage);
+function render() {
+  if (!snapshot) return;
+  const { now, issues } = snapshot;
+  const term = search.value.trim().toLowerCase();
+  reset.hidden = !term && !project.value && !status.value;
+  const matches = issues.filter(issue =>
+    (!project.value || issue.service === project.value)
+    && (!status.value || issue.status === status.value)
+    && (!term || [issue.externalId, issue.title, issue.service, issue.source].some(
+      value => value?.toLowerCase().includes(term),
+    )),
+  ).sort((a, b) => direction * (a.createdAt - b.createdAt) || a.externalId.localeCompare(b.externalId));
+  const visible = matches.slice(0, visibleLimit);
+  const signature = JSON.stringify(visible.map(issue => [
+    issue, issue.nextAt && Math.ceil((issue.nextAt - now) / 60_000),
+  ]));
+  if (signature !== lastSignature) {
+    const top = scroller.scrollTop;
+    const left = scroller.scrollLeft;
+    const active = document.activeElement;
+    const focused = rows.contains(active) ? active.closest('tr')?.dataset.issueKey : null;
+    if (visible.length) {
+      rows.replaceChildren(...visible.map(issue => issueRow(issue, now)));
+    } else {
+      const row = element('tr');
+      const cell = element('td', issues.length ? 'No issues match these filters.' : 'No issues yet.', 'empty');
+      cell.colSpan = 6;
+      row.append(cell);
+      rows.replaceChildren(row);
+    }
+    if (focused) {
+      const row = [...rows.children].find(node => node.dataset.issueKey === focused);
+      (row?.querySelector('summary') ?? scroller).focus({ preventScroll: true });
+    }
+    scroller.scrollTop = top;
+    scroller.scrollLeft = left;
+    lastSignature = signature;
   }
+  count.textContent = 'Showing ' + visible.length + ' of ' + matches.length +
+    (matches.length === issues.length ? ' issues' : ' matching issues · ' + issues.length + ' total');
+  loadArea.hidden = visible.length >= matches.length;
+}
 
-  more.addEventListener('click', reveal);
-  if ('IntersectionObserver' in window) {
-    const observer = new IntersectionObserver(entries => {
-      if (!more.hidden && entries.some(entry => entry.isIntersecting)) reveal();
-    }, { root: scroller, rootMargin: '0px 0px 36px 0px' });
-    observer.observe(more);
-  }
-  return stage;
+function applyFilters() {
+  visibleLimit = pageSize;
+  scroller.scrollTop = 0;
+  render();
+}
+search.addEventListener('input', applyFilters);
+project.addEventListener('change', applyFilters);
+status.addEventListener('change', applyFilters);
+reset.addEventListener('click', () => {
+  search.value = project.value = status.value = '';
+  applyFilters();
+  search.focus();
+});
+sort.addEventListener('click', () => {
+  direction *= -1;
+  createdHeading.setAttribute('aria-sort', direction === -1 ? 'descending' : 'ascending');
+  sortDirection.textContent = direction === -1 ? '↓' : '↑';
+  applyFilters();
 });
 
-function updateFooter(stage) {
-  const total = stage.issues.length;
-  const shown = Math.min(stage.limit, total);
-  stage.more.hidden = shown === total;
-  stage.footer.textContent = total ? 'Showing ' + shown + ' of ' + total : '0 issues';
+function loadMore() {
+  if (loadArea.hidden) return;
+  const restoreFocus = document.activeElement === more;
+  visibleLimit += pageSize;
+  render();
+  if (restoreFocus && loadArea.hidden) scroller.focus({ preventScroll: true });
 }
-
-function render({ now, issues, webhookUrl, webhookPath }) {
-  url.textContent = webhookUrl || new URL(webhookPath, location.origin).href;
-  copy.disabled = false;
-  for (const [index, stage] of columns.entries()) {
-    stage.issues = issues.filter(issue => issue.level === index + 1);
-    stage.now = now;
-    stage.count.textContent = stage.issues.length;
-    const visible = stage.issues.slice(0, stage.limit);
-    const signature = JSON.stringify(visible.map(issue => [
-      issue, issue.nextAt ? Math.ceil((issue.nextAt - now) / 60_000) : null,
-    ]));
-    if (signature !== stage.signature || stage.list.children.length !== visible.length) {
-      const scrollTop = stage.scroller.scrollTop;
-      const active = document.activeElement;
-      const focusedKey = stage.list.contains(active) ? active.closest('details')?.dataset.issueKey : null;
-      stage.list.replaceChildren(...(visible.length
-        ? visible.map(issue => issueCard(issue, now))
-        : [element('p', 'No issues at this stage.', 'empty')]));
-      if (focusedKey) {
-        const detail = [...stage.list.querySelectorAll('details')].find(node => node.dataset.issueKey === focusedKey);
-        (detail?.querySelector('summary') ?? stage.scroller).focus({ preventScroll: true });
-      }
-      stage.scroller.scrollTop = scrollTop;
-      stage.signature = signature;
-    }
-    updateFooter(stage);
-  }
+more.addEventListener('click', loadMore);
+if ('IntersectionObserver' in window) {
+  const observer = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting)) loadMore();
+  }, { root: scroller, rootMargin: '0px 0px 48px 0px' });
+  observer.observe(loadArea);
 }
 
 async function refresh() {
   try {
     const response = await fetch('/api/issues');
-    if (!response.ok) throw Error();
-    render(await response.json());
+    if (!response.ok) throw new Error('Could not read issues.');
+    snapshot = await response.json();
+    const { issues, webhookUrl, webhookPath } = snapshot;
+    updateProjectOptions(issues);
+    const values = [
+      issues.length,
+      issues.filter(issue => issue.level < 4).length,
+      issues.filter(issue => issue.status === 'Solved').length,
+      issues.filter(issue => issue.status === 'Unsolved' || issue.status === 'Stalled').length,
+    ];
+    summary.forEach((node, index) => { node.textContent = values[index]; });
+    url.textContent = webhookUrl || new URL(webhookPath, location.origin).href;
+    copy.disabled = false;
+    render();
     connection.textContent = 'Live · refreshes every 5s';
     connection.dataset.state = 'live';
   } catch {
-    connection.textContent = 'Updates unavailable';
+    connection.textContent = snapshot ? 'Refresh unavailable · retrying' : 'Unable to load issues · retrying';
     connection.dataset.state = 'offline';
+    if (!snapshot) rows.querySelector('td').textContent = 'Issues will appear once the connection recovers.';
   } finally {
     setTimeout(refresh, 5000);
   }
 }
 
+let copyReset;
 copy.addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(url.textContent);
@@ -149,7 +213,8 @@ copy.addEventListener('click', async () => {
     window.getSelection()?.addRange(range);
     copy.textContent = 'URL selected';
   }
-  setTimeout(() => { copy.textContent = 'Copy URL'; }, 2500);
+  clearTimeout(copyReset);
+  copyReset = setTimeout(() => { copy.textContent = 'Copy URL'; }, 2500);
 });
 
 refresh();

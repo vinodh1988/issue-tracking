@@ -9,15 +9,56 @@
 </head>
 <body>
   <main>
-    <header>
-      <div><h1>Issue Tracking</h1><p>Follow issues as they progress every 15 minutes.</p></div>
+    <header class="page-heading">
+      <div><h1>Issue Tracking</h1><p>Dynatrace incidents across the lab projects</p></div>
       <span id="connection" role="status">Connecting…</span>
     </header>
-    <section class="webhook" aria-labelledby="webhook-label">
-      <div><h2 id="webhook-label">Dynatrace webhook</h2><code id="webhook-url">Loading…</code></div>
-      <button id="copy" type="button" disabled>Copy URL</button>
+    <dl id="overview" class="overview" aria-label="Issue counts">
+      <div><dt>Total issues</dt><dd id="total-count">—</dd></div>
+      <div><dt>Active</dt><dd id="active-count">—</dd></div>
+      <div><dt>Solved</dt><dd id="solved-count">—</dd></div>
+      <div><dt>Unsolved or stalled</dt><dd id="attention-count">—</dd></div>
+    </dl>
+    <section class="register" aria-labelledby="issues-heading">
+      <div class="register-heading">
+        <h2 id="issues-heading">Issue register</h2>
+        <span id="issue-count">Loading issues…</span>
+      </div>
+      <div class="filters" aria-label="Issue filters">
+        <label for="issue-search">Search
+          <input id="issue-search" type="search" placeholder="Issue ID, title, or service">
+        </label>
+        <label for="issue-project">Service
+          <select id="issue-project"><option value="">All services</option></select>
+        </label>
+        <label for="issue-status">Status
+          <select id="issue-status">
+            <option value="">All statuses</option>
+            <option>Open</option><option>Triaged</option><option>In progress</option>
+            <option>Solved</option><option>Unsolved</option><option>Stalled</option>
+          </select>
+        </label>
+        <button type="button" id="reset-filters" class="secondary" hidden>Clear filters</button>
+      </div>
+      <div id="issue-scroll" class="table-scroll" role="region" aria-labelledby="issues-heading" tabindex="0">
+        <table>
+          <thead><tr>
+            <th scope="col">Issue</th>
+            <th scope="col">Service</th>
+            <th scope="col">Status</th>
+            <th id="created-heading" scope="col" aria-sort="descending"><button id="sort-created" type="button">Created <span id="sort-direction" aria-hidden="true">↓</span></button></th>
+            <th scope="col">Next update</th>
+            <th scope="col">Analysis</th>
+          </tr></thead>
+          <tbody id="issues"><tr><td colspan="6" class="empty">Loading issues…</td></tr></tbody>
+        </table>
+        <div id="load-area" class="load-area" hidden><button id="more" type="button" class="secondary">Show more issues</button></div>
+      </div>
     </section>
-    <section id="board" aria-label="Issues by stage"></section>
+    <details class="webhook">
+      <summary>Dynatrace webhook</summary>
+      <div><code id="webhook-url">Loading…</code><button id="copy" type="button" class="secondary" disabled>Copy URL</button></div>
+    </details>
   </main>
 </body>
 </html>

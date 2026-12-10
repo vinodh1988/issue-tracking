@@ -119,3 +119,11 @@ issue tracker's Dockerfile and workflow directory and run it with Bash.
 The parcel source kit and the monitored-host prerequisites are documented
 in the parcel CLI lab guide. The script installs the tracker, starts the
 parcel traffic workload, and provisions the Dynatrace integration.
+
+## Browse the issue register
+
+Search by issue ID, title, or service. Refine the table by service and status.
+The Created heading toggles newest or oldest first. Scroll to the bottom
+or choose Show more issues to reveal the next 15 rows. The board refreshes
+every five seconds, keeping your filters, table scroll position, and open
+analysis sections. The Dynatrace webhook URL is below the table.
