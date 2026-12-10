@@ -67,3 +67,24 @@ https://your-public-host {
 ```
 
 The named volume retains issue records across container replacements. After configuring DNS and trusted HTTPS, open the board in a browser and confirm that the copied webhook URL uses the same public hostname.
+
+### softwares VM deployment
+
+- Board: https://issue-tracking.13.234.109.70.sslip.io/
+- Webhook: https://issue-tracking.13.234.109.70.sslip.io/webhooks/dynatrace
+- Checkout: /home/ubuntu/dynatrace/cli-project/issue-tracking
+
+The VM uses the existing docker/compose:1.29.2 image for the legacy
+docker-compose command. Run this from the checkout to update the deployment:
+
+```sh
+git pull --ff-only
+docker run --rm --pull=never \
+  -e COMPOSE_API_VERSION=1.44 -e DOCKER_API_VERSION=1.44 \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "$PWD:$PWD" -w "$PWD" docker/compose:1.29.2 up -d --build
+```
+
+The existing Caddy container provides HTTPS on port 443. Its route uses the
+user-session-demo_default network. The VM keeps the credential in the
+checkout's restricted .env file. Retain it across deployment updates.
