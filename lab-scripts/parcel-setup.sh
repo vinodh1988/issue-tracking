@@ -1,6 +1,25 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
+# Read plain KEY=value entries. Explicit environment variables take precedence.
+config=${PARCEL_SETUP_ENV:-.env.parcel}
+if [[ -f "$config" ]]; then
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line=${line%$'\r'}
+    case "$line" in ''|\#*) continue ;; esac
+    key=${line%%=*}
+    value=${line#*=}
+    case "$key" in
+      DTCTL_CONTEXT|DTCTL_BIN|ISSUE_BOARD_ENV|DT_HOST_ID|DT_ACTOR_ID|DT_SERVICE_ID|PARCEL_STACK_DIR|TRACKER_SECRET_DIR|ISSUE_BOARD_VAULT_NAME|TRAFFIC_RECOVERY_SECONDS|RUN_SMOKE) ;;
+      *) printf 'Unknown Parcel setting in %s: %s\n' "$config" "$key" >&2; exit 1 ;;
+    esac
+    [[ "$line" == *=* ]] || { printf 'Expected KEY=value for %s in %s\n' "$key" "$config" >&2; exit 1; }
+    if [[ ! -v "$key" ]]; then export "$key=$value"; fi
+  done < "$config"
+elif [[ -n "${PARCEL_SETUP_ENV:-}" ]]; then
+  printf 'Parcel settings file not found: %s\n' "$config" >&2
+  exit 1
+fi
 for tool in docker curl openssl python3 jq git; do command -v "$tool" >/dev/null; done
 dtctl_bin=${DTCTL_BIN:-}
 if [[ -z "$dtctl_bin" ]]; then dtctl_bin=$(command -v dtctl || printf '%s/dynatrace/dtctl' "$HOME"); fi

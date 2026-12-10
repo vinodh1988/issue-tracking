@@ -3,3 +3,4 @@ data/
 node_modules/
 *.tmp
 .lab-runtime/
+.env.parcel

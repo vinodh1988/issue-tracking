@@ -152,3 +152,14 @@ returned an empty root-cause field for that problem. Replaying the earlier
 problem P-261210162 attached four failed requests to its existing issue.
 
 https://docs.dynatrace.com/latest/intelligence/causal-ai-rca-in-ot
+
+### Parcel settings file
+
+Copy `lab-scripts/parcel.env.example` to `.env.parcel` next to the Parcel
+`setup.sh`. Edit the context, host ID and actor UUID for your tenant. Supply
+`ISSUE_BOARD_ENV` if your board is outside the default directory, and
+`DT_SERVICE_ID` if multiple tracking-api services match. Write plain
+`KEY=value` lines with absolute paths and no quotes. Run `bash setup.sh`
+from the Parcel directory. Environment variables supplied on the command
+line override the file. The platform token stays in dtctl and the webhook
+secret stays in the board's .env.
