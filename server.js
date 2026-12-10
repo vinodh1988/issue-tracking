@@ -124,12 +124,25 @@ const server = createServer(async (req, res) => {
     advance(now);
     const existing = issues.find(issue => issue.source === 'dynatrace' && issue.externalId === externalId);
     const input = payload.analysis;
+    const parcelServices = ['carrier-adapter', 'tracking-service', 'tracking-api'];
+    const evidence = service === 'Parcel tracking' && Number.isInteger(input?.failedRequests)
+      && input.failedRequests > 0 && input.failedRequests <= 500
+      ? { failedRequests: input.failedRequests } : {};
     const analysis = input?.source === 'davis' && typeof input.entityType === 'string'
       && /^[A-Z][A-Z0-9_]{0,49}$/.test(input.entityType)
-      ? { source: 'davis', entityType: input.entityType }
-      : ['parcel-simulation', 'workshop-simulation'].includes(input?.source) ? { source: input.source } : null;
+      ? { source: 'davis', entityType: input.entityType, ...evidence,
+        ...(service === 'Parcel tracking' && parcelServices.includes(input.entityName) && { entityName: input.entityName }) }
+      : service === 'Parcel tracking' && input?.source === 'parcel-telemetry' && evidence.failedRequests
+        ? { source: 'parcel-telemetry', ...evidence }
+        : ['parcel-simulation', 'workshop-simulation'].includes(input?.source) ? { source: input.source } : null;
     if (existing) {
-      if (analysis && (!existing.analysis || (existing.analysis.source !== 'davis' && analysis.source === 'davis'))) {
+      const priority = { 'parcel-simulation': 1, 'workshop-simulation': 1, 'parcel-telemetry': 2, davis: 3 };
+      const previous = existing.analysis;
+      const improves = analysis && (!previous || priority[analysis.source] > priority[previous.source]
+        || (analysis.source === previous.source &&
+          ((analysis.failedRequests || 0) > (previous.failedRequests || 0) || (analysis.entityName && !previous.entityName))));
+      if (improves) {
+        if (previous?.failedRequests && !analysis.failedRequests) analysis.failedRequests = previous.failedRequests;
         const enriched = { ...existing, analysis };
         const updated = issues.map(issue => issue === existing ? enriched : issue);
         save(updated);

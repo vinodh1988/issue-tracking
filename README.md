@@ -127,3 +127,9 @@ The Created heading toggles newest or oldest first. Scroll to the bottom
 or choose Show more issues to reveal the next 15 rows. The board refreshes
 every five seconds, keeping your filters, table scroll position, and open
 analysis sections. The Dynatrace webhook URL is below the table.
+
+## Parcel root-cause evidence
+
+The current Parcel detector attaches ERROR_EVENT to the tracking-api Smartscape service while its DQL remains scoped to the monitored host. Copy the four files in lab-scripts/parcel-rca into the Parcel checkout's workflow directory before using the updated parcel-setup.sh. An existing detector supplies its host and actor during migration. Set DT_SERVICE_ID explicitly when Smartscape returns more than one tracking-api service.
+
+The workflow looks up the problem's actual Davis root-cause entity and counts distinct carrier requests that logged HTTP 503 near the problem start. The board labels log-backed evidence separately from a Davis finding. Replaying the same problem ID can enrich the issue without resetting its lifecycle. Raw log data, trace IDs and non-lab service names are excluded from the public board.

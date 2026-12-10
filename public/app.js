@@ -39,9 +39,14 @@ function element(tag, text, className) {
 function analysisCell(issue, key) {
   const cell = element('td', null, 'analysis-cell');
   const entry = issue.analysis;
-  const text = entry?.source === 'davis'
-    ? 'Dynatrace identified the root-cause entity type: ' + entry.entityType + '.'
-    : analysisText[entry?.source];
+  const countText = entry?.failedRequests
+    ? entry.failedRequests + (entry.failedRequests === 1 ? ' carrier request returned' : ' carrier requests returned') + ' HTTP 503 in the correlated outage run.'
+    : '';
+  const descriptions = {
+    davis: 'Dynatrace identified ' + (entry?.entityName || ('a root-cause entity of type ' + entry?.entityType)) + '.',
+    'parcel-telemetry': 'The simulated carrier-adapter circuit opened and tracking requests failed.',
+  };
+  const text = descriptions[entry?.source] || analysisText[entry?.source];
   if (!text) {
     cell.textContent = '—';
     cell.classList.add('muted');
@@ -49,9 +54,11 @@ function analysisCell(issue, key) {
   }
   const details = element('details');
   details.open = expanded.has(key);
-  const toggle = element('summary', 'View');
+  const label = entry.source === 'davis' ? 'Davis root cause'
+    : entry.source === 'parcel-telemetry' ? 'Correlated failure evidence' : 'Simulation notes';
+  const toggle = element('summary', label);
   toggle.setAttribute('aria-label', 'View root cause analysis for ' + issue.externalId);
-  details.append(toggle, element('p', text));
+  details.append(toggle, element('p', text + (countText ? ' ' + countText : '')));
   details.addEventListener('toggle', () => {
     if (!details.isConnected) return;
     if (details.open) expanded.add(key);

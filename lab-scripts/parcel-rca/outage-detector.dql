@@ -1,0 +1,4 @@
+fetch logs, bucket: "default_logs", from: -15m
+| filter toString(dt.smartscape.host) == "__HOST__" and log.source == "Container Output"
+| filter contains(content, "service=carrier-adapter") and contains(content, "event=carrier_circuit_open")
+| makeTimeseries matches = count(default: 0), interval: 1m, nonempty: true

@@ -35,7 +35,12 @@ host_name=${board#https://}
 alert_title='Parcel tracking: Carrier outage'
 workflow_title='Parcel Carrier Outage to Issue Board'
 render_detector() {
-  bash workflow/build-issue-board-detector.sh "$DT_HOST_ID" "$DT_ACTOR_ID" > "$state/detector.json"
+  local service_id=${DT_SERVICE_ID:-}
+  if [[ -z "$service_id" ]]; then
+    service_id=$(dt query 'smartscapeNodes SERVICE | filter name == "tracking-api" | fields id' -o json |
+      jq -er '.records | if length==1 then .[0].id else error("Set DT_SERVICE_ID to the tracking-api Smartscape service ID") end')
+  fi
+  bash workflow/build-issue-board-detector.sh "$DT_HOST_ID" "$DT_ACTOR_ID" "$service_id" > "$state/detector.json"
 }
 export TRACKER_SECRET_DIR=${TRACKER_SECRET_DIR:-/etc/parcel-issue-tracker}
 if ! docker ps -aq --filter label=com.docker.compose.project=parcel-issue-tracker --filter label=com.docker.compose.service=tracker | grep -q .; then
@@ -63,20 +68,27 @@ if ! jq -e --arg host "$host_name" '.value.allowedOutboundConnections.hostList |
 fi
 detector=$(dt get settings --schema "$settings_schema" -o json |
   jq -c --arg title "$alert_title" '[..|objects|select(.value.title?==$title and .objectId?)][0] // empty')
-if [[ -z "$detector" || $(jq -r '.value.enabled' <<< "$detector") != true ]]; then
+if [[ -z "$detector" ]] ||
+   ! jq -e '.value.enabled and any(.value.eventTemplate.properties[]; .key=="event.type" and .value=="ERROR_EVENT")' <<< "$detector" >/dev/null; then
+  if [[ -n "$detector" ]]; then
+    DT_HOST_ID=${DT_HOST_ID:-$(jq -r '.value.analyzer.input[]|select(.key=="query")|.value' <<< "$detector" | grep -m1 -oE 'HOST-[A-Fa-f0-9]{16}')}
+    DT_ACTOR_ID=${DT_ACTOR_ID:-$(jq -r '.value.executionSettings.actor // empty' <<< "$detector")}
+  fi
   : "${DT_HOST_ID:?Set DT_HOST_ID to the monitored host entity ID to create this detector}"
   : "${DT_ACTOR_ID:?Set DT_ACTOR_ID to the workflow actor UUID to create this detector}"
   render_detector
   if [[ -n "$detector" ]]; then
-    jq -e --arg host "$DT_HOST_ID" 'any(.value.eventTemplate.properties[]; .key=="dt.smartscape_source.id" and .value==$host)' <<< "$detector" >/dev/null
+    jq -e --arg host "$DT_HOST_ID" 'any(.value.analyzer.input[]; .key=="query" and (.value|contains($host)))' <<< "$detector" >/dev/null
     jq --arg id "$(jq -r .objectId <<< "$detector")" '. + {objectId:$id}' "$state/detector.json" > "$state/update-detector.json"
     dt apply -f "$state/update-detector.json"
   else dt apply -f "$state/detector.json"; fi
 elif [[ -n "${DT_HOST_ID:-}" ]]; then
-  jq -e --arg host "$DT_HOST_ID" 'any(.value.eventTemplate.properties[]; .key=="dt.smartscape_source.id" and .value==$host)' <<< "$detector" >/dev/null ||
+  jq -e --arg host "$DT_HOST_ID" 'any(.value.analyzer.input[]; .key=="query" and (.value|contains($host)))' <<< "$detector" >/dev/null ||
     { echo 'Existing detector is assigned to another host.' >&2; exit 1; }
 fi
-python3 workflow/build-issue-board.py --endpoint "$board/webhooks/dynatrace" --vault-entry "$vault" --out "$state/workflow.json"
+host_id=${DT_HOST_ID:-$(jq -r '.value.analyzer.input[] | select(.key=="query") | .value' <<< "$detector" | grep -m1 -oE 'HOST-[A-Fa-f0-9]{16}' || true)}
+: "${host_id:?Set DT_HOST_ID to the monitored parcel host}"
+python3 workflow/build-issue-board.py --host "$host_id" --endpoint "$board/webhooks/dynatrace" --vault-entry "$vault" --out "$state/workflow.json"
 workflow_id=$(dt get workflows -o json | jq -r --arg title "$workflow_title" '[.[]|select(.title==$title)|.id][0] // empty')
 if [[ -n "$workflow_id" ]]; then
   jq --arg id "$workflow_id" '. + {id:$id}' "$state/workflow.json" > "$state/update-workflow.json"
