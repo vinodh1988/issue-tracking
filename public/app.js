@@ -33,12 +33,15 @@ function issueCard(issue, now) {
       if (section.open) expandedAnalysis.add(key);
       else expandedAnalysis.delete(key);
     });
-    const davis = issue.analysis.source === 'davis';
+    const descriptions = {
+      davis: 'Dynatrace identified the root-cause entity type: ' + issue.analysis.entityType + '.',
+      'parcel-simulation': 'Simulated cause: the parcel carrier adapter opened its circuit.',
+      'workshop-simulation': 'Simulated cause: the workshop availability endpoint intentionally delayed its response.',
+    };
+    const description = descriptions[issue.analysis.source];
     section.append(
       element('summary', 'Root cause analysis'),
-      element('p', davis
-        ? 'Dynatrace identified the root-cause entity type: ' + issue.analysis.entityType + '.'
-        : 'Simulated cause: the parcel carrier adapter opened its circuit. This delivery has no Dynatrace root-cause entity.'),
+      element('p', description),
     );
     item.append(section);
   }

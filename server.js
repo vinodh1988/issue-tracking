@@ -127,7 +127,7 @@ const server = createServer(async (req, res) => {
     const analysis = input?.source === 'davis' && typeof input.entityType === 'string'
       && /^[A-Z][A-Z0-9_]{0,49}$/.test(input.entityType)
       ? { source: 'davis', entityType: input.entityType }
-      : input?.source === 'parcel-simulation' ? { source: 'parcel-simulation' } : null;
+      : ['parcel-simulation', 'workshop-simulation'].includes(input?.source) ? { source: input.source } : null;
     if (existing) {
       if (analysis && (!existing.analysis || (existing.analysis.source !== 'davis' && analysis.source === 'davis'))) {
         const enriched = { ...existing, analysis };
